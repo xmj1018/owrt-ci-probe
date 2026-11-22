@@ -1,3 +1,9 @@
 name: probe
-on:/n  workflow_dispatch:/njobs:/n  hello:/n    runs-on: ubuntu-latest
-    steps:/n      - run: echo "actions works"
+"on":
+  push:
+  workflow_dispatch:
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "actions works"
