@@ -12,7 +12,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             build-essential gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
-            libc6-dev-arm64-cross flex bison libssl-dev bc python3 file
+            libc6-dev-arm64-cross flex bison libssl-dev bc python3 file \
+            device-tree-compiler
           aarch64-linux-gnu-gcc --version | head -1
 
       - name: Clone latest upstream zwrt-uboot (fxfall/zwrt-uboot main)
