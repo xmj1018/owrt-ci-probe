@@ -15,7 +15,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            build-essential gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu python3 file
+            build-essential gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-dev-arm64-cross python3 file
           aarch64-linux-gnu-gcc --version | head -1
 
       - name: Clone latest upstream BootWeb (czghzh/BootWeb main)
