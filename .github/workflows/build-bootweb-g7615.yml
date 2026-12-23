@@ -1,0 +1,49 @@
+name: Build BootWeb (G7615V1 CT)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-bootweb-g7615.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install cross toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu python3 file
+          aarch64-linux-gnu-gcc --version | head -1
+
+      - name: Clone latest upstream BootWeb (czghzh/BootWeb main)
+        run: |
+          git clone --depth 1 https://github.com/czghzh/BootWeb.git "$RUNNER_TEMP/BootWeb"
+          cd "$RUNNER_TEMP/BootWeb"
+          echo "UPSTREAM_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          git log -1 --format='UPSTREAM %h %ad %s' --date=iso
+
+      - name: Build bootweb-g7615.uImage, zx_bootweb_ctl and zx_recv
+        run: |
+          cd "$RUNNER_TEMP/BootWeb"
+          make bootweb CROSS_COMPILE=aarch64-linux-gnu- LINUX_CC=aarch64-linux-gnu-gcc
+          make -C windows-flasher zx_recv AARCH64_CC=aarch64-linux-gnu-gcc AARCH64_STRIP=aarch64-linux-gnu-strip
+          file bootweb/bootweb-g7615.uImage bootweb/ctl/zx_bootweb_ctl windows-flasher/zx_recv
+          sha256sum bootweb/bootweb*.uImage bootweb/ctl/zx_bootweb_ctl windows-flasher/zx_recv
+          ls -l bootweb/bootweb*.uImage bootweb/ctl/zx_bootweb_ctl windows-flasher/zx_recv
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: bootweb-g7615-ct
+          path: |
+            ${{ runner.temp }}/BootWeb/bootweb/bootweb.uImage
+            ${{ runner.temp }}/BootWeb/bootweb/bootweb-g7615.uImage
+            ${{ runner.temp }}/BootWeb/bootweb/bootweb-133.uImage
+            ${{ runner.temp }}/BootWeb/bootweb/ctl/zx_bootweb_ctl
+            ${{ runner.temp }}/BootWeb/bootweb/install_from_telnet.py
+            ${{ runner.temp }}/BootWeb/windows-flasher/zx_recv
+            ${{ runner.temp }}/BootWeb/README.md
+          if-no-files-found: error
