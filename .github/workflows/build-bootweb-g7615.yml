@@ -28,10 +28,10 @@ jobs:
       - name: Build bootweb-g7615.uImage, zx_bootweb_ctl and zx_recv
         run: |
           cd "$RUNNER_TEMP/BootWeb"
-          # Ubuntu GCC 13 -Os turns byte loops into memcpy calls; -nostdlib bare-metal link has no libc.
-          # Upstream Makefile targets OpenWrt musl toolchain; add -fno-tree-loop-distribute-patterns for GCC 13.
+          # Ubuntu GCC 13 -Os emits memcpy/memset calls in -nostdlib bare-metal link;
+          # alias them to upstream's own libc-free bw_memcpy/bw_memset (no source patch).
           make bootweb CROSS_COMPILE=aarch64-linux-gnu- LINUX_CC=aarch64-linux-gnu-gcc \
-            CFLAGS="-Os -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pie -mstrict-align -mgeneral-regs-only -ffixed-x18 -Wall -Wextra -Werror -fno-tree-loop-distribute-patterns"
+            LDFLAGS="-nostdlib -static -Wl,--no-warn-rwx-segments -Wl,--defsym=memcpy=bw_memcpy -Wl,--defsym=memset=bw_memset -T bootweb.ld"
           make -C windows-flasher zx_recv AARCH64_CC=aarch64-linux-gnu-gcc AARCH64_STRIP=aarch64-linux-gnu-strip
           file bootweb/bootweb-g7615.uImage bootweb/ctl/zx_bootweb_ctl windows-flasher/zx_recv
           sha256sum bootweb/bootweb*.uImage bootweb/ctl/zx_bootweb_ctl windows-flasher/zx_recv
