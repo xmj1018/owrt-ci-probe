@@ -1,0 +1,57 @@
+name: Build ZWRT U-Boot (zte_g7615 / G7615V1)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install cross toolchain and build deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            libc6-dev-arm64-cross flex bison libssl-dev bc python3 file
+          aarch64-linux-gnu-gcc --version | head -1
+
+      - name: Clone latest upstream zwrt-uboot (fxfall/zwrt-uboot main)
+        run: |
+          git clone --depth 1 https://github.com/fxfall/zwrt-uboot.git "$RUNNER_TEMP/zwrt-uboot"
+          cd "$RUNNER_TEMP/zwrt-uboot"
+          echo "UPSTREAM_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          git log -1 --format='UPSTREAM %h %ad %s' --date=short
+
+      - name: Build g7615 formal and probe .uimg
+        run: |
+          cd "$RUNNER_TEMP/zwrt-uboot"
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          BOARDS_FILTER="g7615 g7615_probe" ./tools/zwrt_zte/build_all_zwrt_zte.sh out
+          ls -l out/*.uimg
+
+      - name: Build single-file ARM64 installer
+        run: |
+          cd "$RUNNER_TEMP/zwrt-uboot"
+          UIMG=$(ls out/g7615-zx279132-uboot2026.10-*.uimg | head -1)
+          echo "Using $UIMG"
+          ./tools/zwrt_zte/build_installer.sh --board g7615 --cc aarch64-linux-gnu-gcc \
+            "$UIMG" out/zwrt-uboot-install-g7615
+          sha256sum out/*
+
+      - name: Host regression test
+        run: |
+          cd "$RUNNER_TEMP/zwrt-uboot"
+          for f in out/g7615-zx279132-*.uimg; do
+            echo "=== TEST $f ==="
+            python3 tools/zwrt_zte/test_zwrt_uboot_host.py "$f"
+          done
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zwrt-uboot-g7615
+          path: |
+            ${{ runner.temp }}/zwrt-uboot/out/*.uimg
+            ${{ runner.temp }}/zwrt-uboot/out/zwrt-uboot-install-g7615
+            ${{ runner.temp }}/zwrt-uboot/out/zwrt-bootctl-linux-arm64
+          if-no-files-found: error
