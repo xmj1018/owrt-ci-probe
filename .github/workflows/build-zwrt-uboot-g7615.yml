@@ -1,4 +1,4 @@
-name: Build ZWRT U-Boot (zte_g7615 / G7615V1)
+name: Build ZWRT U-Boot (G7615V1 + G7615AV5)
 
 on:
   workflow_dispatch:
@@ -23,26 +23,31 @@ jobs:
           echo "UPSTREAM_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           git log -1 --format='UPSTREAM %h %ad %s' --date=short
 
-      - name: Build g7615 formal and probe .uimg
+      - name: Build g7615 and g7615av5 formal and probe .uimg
         run: |
           cd "$RUNNER_TEMP/zwrt-uboot"
           export CROSS_COMPILE=aarch64-linux-gnu-
-          BOARDS_FILTER="g7615 g7615_probe" ./tools/zwrt_zte/build_all_zwrt_zte.sh out
+          BOARDS_FILTER="g7615 g7615_probe g7615av5 g7615av5_probe" \
+            ./tools/zwrt_zte/build_all_zwrt_zte.sh out
           ls -l out/*.uimg
 
-      - name: Build single-file ARM64 installer
+      - name: Build single-file ARM64 installers
         run: |
           cd "$RUNNER_TEMP/zwrt-uboot"
-          UIMG=$(ls out/g7615-zx279132-uboot2026.10-*.uimg | head -1)
-          echo "Using $UIMG"
-          ./tools/zwrt_zte/build_installer.sh --board g7615 --cc aarch64-linux-gnu-gcc \
-            "$UIMG" out/zwrt-uboot-install-g7615
-          sha256sum out/*
+          for pair in "g7615:zx279132" "g7615av5:zx279133"; do
+            board="${pair%%:*}"
+            soc="${pair##*:}"
+            UIMG=$(ls "out/${board}-${soc}-uboot2026.10-"*.uimg | head -1)
+            echo "=== $board using $UIMG ==="
+            ./tools/zwrt_zte/build_installer.sh --board "$board" --cc aarch64-linux-gnu-gcc \
+              "$UIMG" "out/zwrt-uboot-install-${board}"
+          done
+          sha256sum out/*.uimg out/zwrt-uboot-install-*
 
       - name: Host regression test
         run: |
           cd "$RUNNER_TEMP/zwrt-uboot"
-          for f in out/g7615-zx279132-*.uimg; do
+          for f in out/g7615*.uimg; do
             echo "=== TEST $f ==="
             python3 tools/zwrt_zte/test_zwrt_uboot_host.py "$f"
           done
@@ -50,9 +55,9 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: zwrt-uboot-g7615
+          name: zwrt-uboot-g7615-and-g7615av5
           path: |
             ${{ runner.temp }}/zwrt-uboot/out/*.uimg
-            ${{ runner.temp }}/zwrt-uboot/out/zwrt-uboot-install-g7615
+            ${{ runner.temp }}/zwrt-uboot/out/zwrt-uboot-install-*
             ${{ runner.temp }}/zwrt-uboot/out/zwrt-bootctl-linux-arm64
           if-no-files-found: error
